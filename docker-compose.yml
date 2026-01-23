@@ -5,11 +5,11 @@ services:
     # Use `docker ps` and `docker logs -f vsm-restaurant-postgres-1` to check status
     image: postgres:17-alpine
     ports:
-      - "127.0.0.1:5432:5432"
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
-      - POSTGRES_PASSWORD=5FCCBA11-B16E-4C47-BFDF-06051C17226D # random password
+      - POSTGRES_PASSWORD=random_password # z-zashita
       - POSTGRES_USER=postgres
       - POSTGRES_DB=vsm_restaurant
   dummy:
@@ -19,9 +19,9 @@ services:
     command: sleep infinity
     volumes:
       - postgres_data:/data
-#  app:
-#    build: .
-#    ports:
-#     - "8002:8000"
+  app:
+    build: .
+    ports:
+      - "8002:8000"
 volumes:
   postgres_data:

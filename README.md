@@ -135,3 +135,4 @@ INFO  [alembic.ddl.postgresql] Detected sequence named 'demo_id_seq' as owned by
 INFO  [alembic.autogenerate.compare] Detected added column 'demo.json_data'
   Generating /Users/wutiarn/PycharmProjects/miit/vsm-restaurant/alembic/versions/5ad79c711b2f_add_json_data_to_demo.py ...  done
   ```
+* см sqlalchemy.url в alembic.ini

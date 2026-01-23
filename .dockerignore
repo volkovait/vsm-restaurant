@@ -11,5 +11,3 @@ wheels/
 
 .idea/
 *.iml
-
-*.env

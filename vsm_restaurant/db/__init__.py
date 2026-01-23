@@ -6,7 +6,7 @@ from sqlmodel import create_engine
 from ..settings import Settings
 
 # Remember to import your models here for alembic to discover them
-from .demo import DemoModel
+from .models import Ingredient, MenuItem, Order, CookingTask
 
 
 def run_migrations(settings: Settings):

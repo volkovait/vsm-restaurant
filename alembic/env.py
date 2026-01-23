@@ -6,12 +6,18 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from sqlmodel import SQLModel
 
+from dotenv import load_dotenv
+
+# Загружаем .env файл
+load_dotenv("config.env")  # или ".env", как у вас
+
 # noinspection PyUnusedImports
 from vsm_restaurant.db import * # Necessary for automigrations
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
+
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

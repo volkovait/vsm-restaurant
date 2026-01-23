@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 class Settings(BaseSettings):
-    db_url: str = "postgresql+psycopg://postgres:changeme@127.0.0.1:5432/vsm_restaurant"
-
-    model_config = SettingsConfigDict(env_file="config.env")
+    db_url: str = Field(alias="sqlalchemy.url")
+    model_config = SettingsConfigDict(env_file="config.env", populate_by_name=True)
