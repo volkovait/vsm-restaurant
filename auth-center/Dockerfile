@@ -2,12 +2,15 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir uv
+RUN pip install uv
+
 COPY pyproject.toml uv.lock ./
-RUN uv sync --no-dev --frozen
+RUN uv sync
 
-COPY auth-center/ ./
+COPY . .
 
-ENV PATH="/app/.venv/bin:$PATH"
+CMD ["uv", "run", "python", "main.py"]
+# ENV PATH="/app/.venv/bin:$PATH"
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+# CMD ["/app/.venv/bin/uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+# CMD ["sleep", "infinity"]

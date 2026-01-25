@@ -41,7 +41,7 @@ BEGIN
     VALUES (
         'admin',
         'admin@example.com',
-        '$2b$12$VIhL188fNcUz9/RapLl.v.kEoP0mWHJh6eZD8BpBUvm7b5HuD4lra',  -- pass hash
+        '$2b$12$w40a1mjYwO2r7WzFTb7hduc2Q/ZelPz6fVAEnPi7idRb84QC42spa',  -- pass hash
         'Admin',
         'User'
     )

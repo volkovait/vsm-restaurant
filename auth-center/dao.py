@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 
 # im too lazy to waste time for env again
-DATABASE_URL = "postgresql+psycopg://postgres:random_password2:5432@auth_postgres/users"
+DATABASE_URL = "postgresql://postgres:random_password2@auth_postgres:5432/users"
 # создаем пул подключений к БД для эфективного использования конектов к БД
 db_pool: Pool | None = None
 
@@ -34,12 +34,20 @@ async def get_db_conn(request: Request) -> Connection:
         
     # async with гарантирует возврат соединения в пул после завершения запроса (yield)
     async with db_pool.acquire() as conn:
+        # плюсы реализовывать через транзакции:
+        # один запрос - одна транзация, которая в случае ошибке откатывается
+        # минусы: доп нагрузка на сеть, ухудшения DB performance
+        tr = conn.transaction()
         try:
+            await tr.start()
             yield conn  # Предоставляем соединение
-        except Exception:
+            await tr.commit()
+        except Exception as e:
             # Обработка ошибок при коммите/роллбэке (если вы используете транзакции здесь)
-            await conn.rollback()
-            raise
+            await tr.rollback()
+            print("DB error. Rollback was called.")
+            print("An error occurred:", e) 
+            raise  HTTPException(status_code=500, detail="Database error")
         finally:
             # Соединение автоматически возвращается в пул после выхода из async with блока
             pass 

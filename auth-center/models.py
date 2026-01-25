@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from dataclasses import dataclass
 
 class LoginRequest(BaseModel):
     username: str
@@ -12,6 +13,7 @@ class TOTPVerifyRequest(BaseModel):
     code: str  # 6-значный TOTP-код от Google Authenticator и т.п.
 
 
+@dataclass
 class DbUser:
     id: int
     username: str

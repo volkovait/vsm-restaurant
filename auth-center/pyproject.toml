@@ -4,4 +4,13 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["fastapi", "uvicorn", "valkey"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "valkey",
+    "bcrypt",
+    "asyncpg",
+    "pyotp",
+    "python-multipart",
+    "jinja2",
+]

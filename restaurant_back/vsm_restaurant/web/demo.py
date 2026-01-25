@@ -1,8 +1,10 @@
 from datetime import timedelta, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select, Session
+from typing import Annotated
 import vsm_restaurant.web.utils as utils
 from vsm_restaurant.web.models import OrderCreate
 from typing import List, Dict
@@ -12,7 +14,7 @@ from vsm_restaurant.dependencies import SessionDep
 
 router = APIRouter()
 
-@router.post("/ingredients/")
+@router.post("/protected/ingredients/")
 def create_ingredient(session: SessionDep, ingredient: Ingredient = None) -> Ingredient:
     try:
         session.add(ingredient)
@@ -34,7 +36,7 @@ def read_ingredient(ingredient_id: int, session: SessionDep) -> Ingredient:
         raise HTTPException(status_code=404, detail="Ingredient not found")
     return ingredient
 
-@router.put("/ingredients/{ingredient_id}")
+@router.put("/protected/ingredients/{ingredient_id}")
 def update_ingredient(ingredient_id: int, updated: Ingredient, session: SessionDep) -> Ingredient:
     db_ingredient = session.get(Ingredient, ingredient_id)
     if not db_ingredient:
@@ -50,7 +52,7 @@ def update_ingredient(ingredient_id: int, updated: Ingredient, session: SessionD
         session.rollback()
         raise HTTPException(status_code=400, detail="Ingredient name must be unique")
 
-@router.delete("/ingredients/{ingredient_id}")
+@router.delete("/protected/ingredients/{ingredient_id}")
 def delete_ingredient(ingredient_id: int, session: SessionDep) -> Dict:
     ingredient = session.get(Ingredient, ingredient_id)
     if not ingredient:
@@ -60,7 +62,7 @@ def delete_ingredient(ingredient_id: int, session: SessionDep) -> Dict:
     return {"ok": True}
 
 
-@router.post("/menu-items/")
+@router.post("/protected/menu-items/")
 def create_menu_item(session: SessionDep, item: MenuItem = None) -> MenuItem:
     # Validate that all ingredient_ids in composition exist
     if item.composition:
@@ -148,7 +150,7 @@ def read_order(order_id: int, session: SessionDep):
     return order
 
 
-@router.patch("/orders/{order_id}/status")
+@router.patch("/protected/orders/{order_id}/status")
 def update_order_status(order_id: int, status: OrderStatus, session: SessionDep):
     order = session.get(Order, order_id)
     if not order:
@@ -200,3 +202,12 @@ def update_cooking_task_status(task_id: int, status: TaskStatus, session: Sessio
     session.commit()
     session.refresh(task)
     return task
+
+@router.get("/protected/me", response_class=HTMLResponse)
+def read_cooking_task(
+        request: Request,
+        uid: Annotated[str | None, Header(alias="X-UID")] = None,
+        login: Annotated[str | None, Header(alias="X-Login")] = None,
+        name: Annotated[str | None, Header(alias="X-Name")] = None,
+        surname: Annotated[str | None, Header(alias="X-Surname")] = None):
+    return f"""<p>You are: {name} {surname}</p><p>System know you as {login} or {uid}</p><p>all headers: {dict(request.headers)}</p>"""
