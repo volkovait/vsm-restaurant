@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2FA Verification</title>
+    <style>{{ BASE_CSS | safe }}</style>
+</head>
+<body>
+    <div class="form-container">
+        <h1>Двухфакторная аутентификация</h1>
+        <p>Введите 6-значный код из вашего приложения для аутентификации</p>
+        
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+        
+        <form method="POST" action="/auth/totp">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            
+            <div class="form-group">
+                <label for="totp_code">TOTP код</label>
+                <input type="text" id="totp_code" name="totp_code" 
+                       inputmode="numeric" pattern="[0-9]*" maxlength="6" 
+                       required autofocus autocomplete="one-time-code">
+            </div>
+            
+            <button type="submit">Подтвердить</button>
+        </form>
+        
+        <div class="form-group" style="margin-top: 1.5rem;">
+            <p>Нет доступа к коду? <a href="#" onclick="showRecovery()">Использовать резервный код</a></p>
+            <div id="recovery-section" class="hidden">
+                <input type="text" name="recovery_code" placeholder="Резервный код">
+            </div>
+        </div>
+    </div>
+    
+    <script>
+    function showRecovery() {
+        document.getElementById('recovery-section').classList.remove('hidden');
+        return false;
+    }
+    
+    // Автоматическая отправка при вводе 6 цифр
+    document.getElementById('totp_code').addEventListener('input', function(e) {
+        if (this.value.length === 6) {
+            this.form.requestSubmit();
+        }
+    });
+    </script>
+</body>
+</html>
