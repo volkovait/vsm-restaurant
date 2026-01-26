@@ -136,3 +136,70 @@ INFO  [alembic.autogenerate.compare] Detected added column 'demo.json_data'
   Generating /Users/wutiarn/PycharmProjects/miit/vsm-restaurant/alembic/versions/5ad79c711b2f_add_json_data_to_demo.py ...  done
   ```
 * см sqlalchemy.url в alembic.ini
+
+
+## Тест сервиса аутентификации
+ручка /protected/me вернет те данные которые о вас видит сервис от сервиса аутетификации
+![headers list](image.png)
+
+## Полный цикл заказа
+```Mermaid
+@startuml
+actor Client as C
+boundary "Frontend (Web/Mobile)" as Frontend
+control "App Backend" as App
+control "Auth-Center" as Auth
+control "Payment Service" as Payment
+control "Mock Bank" as Bank
+queue "RabbitMQ\n(payments exchange)" as RabbitMQ
+worker "Order Processor" as OrderProc
+worker "Notification Service" as Notif
+database "PostgreSQL" as DB
+queue "RabbitMQ\n(cooking exchange)" as CookingRabbit
+worker "Kitchen Service" as Kitchen
+
+C -> Frontend: 1. Запрашивает меню
+Frontend -> App: GET /menu-items
+App -> DB: Запрос данных
+DB --> App: Меню
+App --> Frontend: Список блюд
+Frontend --> C: Отображает меню
+
+C -> Frontend: 2. Создает заказ (ONLINE оплата)
+Frontend -> Auth: POST /auth/login (если нет сессии)
+Auth --> Frontend: access_token (в cookie)
+Frontend -> App: POST /orders {items, payment_form="online"}
+App -> Payment: POST /pay {order_id, amount}
+Payment -> Bank: POST /pay {payment_id, order_id, amount}
+Bank --> Payment: {redirect_url}
+Payment --> App: {redirect_url}
+App -> DB: Создает заказ (status=PENDING_PAYMENT)
+DB --> App: order_id
+App --> Frontend: {order_id, redirect_url}
+Frontend -> C: Редирект на redirect_url
+
+C -> Bank: 3. Оплачивает заказ (через форму)
+Bank -> RabbitMQ: Публикует PaymentCompleted(order_id)
+RabbitMQ -> OrderProc: Доставляет событие
+OrderProc -> DB: Обновляет статус → PAID
+DB --> OrderProc: Подтверждение
+OrderProc -> DB: Создает CookingTask для каждого item
+DB --> OrderProc: Задачи созданы
+OrderProc -> RabbitMQ: Публикует OrderPaid(order_id)
+RabbitMQ -> Notif: Доставляет событие
+Notif -> C: Отправляет уведомление "Заказ оплачен!"
+
+Kitchen -> App: 4. Готовит заказ
+App -> DB: Обновляет статус задачи → READY
+DB --> App: Подтверждение
+
+Kitchen -> App: 5. Заказ готов
+App -> DB: Обновляет статус заказа → COMPLETED
+DB --> App: Подтверждение
+App -> RabbitMQ: Публикует OrderCompleted(order_id)
+RabbitMQ -> Notif: Доставляет событие
+Notif -> C: Отправляет уведомление "Заказ готов к получению!"
+
+C -> App: 6. Получает заказ
+@enduml
+```

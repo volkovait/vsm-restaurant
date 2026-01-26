@@ -49,6 +49,21 @@ services:
     depends_on:
       - valkey
       - auth_postgres
+  
+  mock-bank:
+    build: 
+    ports:
+      - "8003:8003"
+    environment:
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      - rabbitmq
+  
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"  # UI
 
   nginx:
     image: nginx:alpine

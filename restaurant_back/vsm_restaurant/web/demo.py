@@ -1,7 +1,7 @@
 from datetime import timedelta, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select, Session
 from typing import Annotated
@@ -11,8 +11,13 @@ from typing import List, Dict
 from vsm_restaurant.db.models import PaymentForm, OrderStatus, TaskStatus
 from vsm_restaurant.db import Ingredient, MenuItem, Order, CookingTask
 from vsm_restaurant.dependencies import SessionDep
+from payment import router as payment_router
+import requests 
+import json
 
 router = APIRouter()
+
+router.include_router(payment_router)
 
 @router.post("/protected/ingredients/")
 def create_ingredient(session: SessionDep, ingredient: Ingredient = None) -> Ingredient:
@@ -126,14 +131,28 @@ def create_order(session: SessionDep, order_create: OrderCreate = None):
     session.commit()
     session.refresh(order)
 
-    # Create cooking tasks
-    for item in order_create.items:
-        for _ in range(item.quantity):
-            task = CookingTask(order_id=order.id, menu_item_id=item.menu_item_id)
-            session.add(task)
-    session.commit()
+    if order.payment_form == PaymentForm.ONLINE:
+        bank_response = json.decode(requests.post(
+            "http://bank:8000/bank/pay",
+            data={
+                "order_id": order.id,
+                "amount": order.total
+            }))
+        order.transaction_id = bank_response["payment_id"]
+        session.commit()
+        session.refresh(order)
+        return RedirectResponse(
+            url=bank_response["redirect_url"],
+            status_code=303
+        )
 
-    session.refresh(order)
+    # # Create cooking tasks
+    # for item in order_create.items:
+    #     for _ in range(item.quantity):
+    #         task = CookingTask(order_id=order.id, menu_item_id=item.menu_item_id)
+    #         session.add(task)
+    # session.commit()
+    # session.refresh(order)
     return order
 
 

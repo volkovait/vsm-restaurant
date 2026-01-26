@@ -13,7 +13,7 @@
         <div class="error">{{ error }}</div>
         {% endif %}
         <form method="POST" action="/auth/login">
-            <input type="hidden" name="next" value="{{ next_url }}">
+            <input type="hidden" name="next_url" value="{{ next_url }}">
             
             <div class="form-group">
                 <label for="username">Логин</label>
