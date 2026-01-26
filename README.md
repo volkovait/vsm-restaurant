@@ -3,6 +3,79 @@
 
 Изначально здесь есть лишь заготовка проекта с демонстрацией того, как использовать fastapi, sqlmodel (sqlalchemy), alembic, postgresql, docker.
 
+## Примерные технолоии которые используются
+![alt text](image-1.png)
+
+## Тест сервиса аутентификации
+ручка /protected/me вернет те данные которые о вас видит сервис от сервиса аутетификации
+![headers list](image.png)
+
+## Почему auth-center отдельный сервис
+Для микросервесной архитектуры удобно выносить авторизацию в отдельный сервис. Это позволяет создавать в будующем много мервисов с единой авторизацией. 
+Минусы: безопасность (если кто то попдет в незащещенный контур и поменяет uid... бует не приятно, так что нужны еще сервис тикеты)
+
+## Почему MQ
+MQ тут необходим тк получают иветы об оплате (и вообще о смене статуса заказа) многие сервисы. Нам необходимо чтобы A эти эвенты не терялись Б чтобы обрабатывались независимо всеми не зависимо от сбоев (ну тоесть отвалились нотификации, но в БД мы записали а нотификацию отправим потом когда сервис оживет)
+Минусы: еще один сервис, еще одна точка отказа, сложнее код
+
+
+## Полный цикл заказа
+```mermaid
+
+sequenceDiagram
+    actor Client
+    participant Frontend
+    participant App as "App Backend"
+    participant Auth as "Auth-Center"
+    participant Bank as "Bank"
+    participant RabbitMQ
+    participant Notif as "Notification Service"
+    participant DB as "PostgreSQL"
+
+    Client->>Frontend: 1. Запрашивает меню
+    Frontend->>App: GET /menu-items
+    App->>DB: SELECT menu_items
+    DB-->>App: Меню
+    App-->>Frontend: Список блюд
+    Frontend-->>Client: Отображает меню
+
+    Client->>Frontend: 2. Создаёт заказ (ONLINE)
+    Frontend->>Auth: POST /auth/login (если нет сессии)
+    Auth-->>Frontend: access_token (cookie)
+    Frontend->>App: POST /orders {payment_form: "online"}
+    App->>Bank: POST /pay {order_id, amount}
+    Bank-->>App: {redirect_url}
+    App->>DB: INSERT order (status=PENDING_PAYMENT)
+    DB-->>App: order_id
+    App-->>Frontend: {order_id, redirect_url}
+    Frontend->>Client: Редирект на банк
+
+    Client->>Bank: 3. Оплачивает заказ
+    Bank->>App: Сообщает что заказ оплачен
+    App->>RabbitMQ: publish PaymentCompleted(order_id)
+    RabbitMQ->>App: deliver event
+    App->>DB: UPDATE order SET status=PAID
+    DB-->>App: OK
+    App->>DB: INSERT cooking_tasks
+    DB-->>App: OK
+    App->>RabbitMQ: publish OrderPaid(order_id)
+    RabbitMQ->>Notif: deliver event
+    Notif->>Client: Уведомление "Заказ оплачен!"
+
+    Note over App,Notif: Заказ готовится...
+
+    App->>DB: UPDATE order SET status=COMPLETED
+    DB-->>App: OK
+    App->>RabbitMQ: publish OrderCompleted(order_id)
+    RabbitMQ->>Notif: deliver event
+    Notif->>Client: Уведомление "Заказ готов!"
+
+```
+
+
+
+
+
 ## Установка
 Вам потребуется uv (https://docs.astral.sh/uv/) и Docker Desktop (https://docs.docker.com/get-docker/).
 
@@ -136,70 +209,3 @@ INFO  [alembic.autogenerate.compare] Detected added column 'demo.json_data'
   Generating /Users/wutiarn/PycharmProjects/miit/vsm-restaurant/alembic/versions/5ad79c711b2f_add_json_data_to_demo.py ...  done
   ```
 * см sqlalchemy.url в alembic.ini
-
-
-## Тест сервиса аутентификации
-ручка /protected/me вернет те данные которые о вас видит сервис от сервиса аутетификации
-![headers list](image.png)
-
-## Почему auth-center отдельный сервис
-Для микросервесной архитектуры удобно выносить авторизацию в отдельный сервис. Это позволяет создавать в будующем много мервисов с единой авторизацией. 
-Минусы: безопасность (если кто то попдет в незащещенный контур и поменяет uid... бует не приятно, так что нужны еще сервис тикеты)
-
-## почему MQ
-MQ тут необходим тк получают иветы об оплате (и вообще о смене статуса заказа) многие сервисы. Нам необходимо чтобы A эти эвенты не терялись Б чтобы обрабатывались независимо всеми не зависимо от сбоев (ну тоесть отвалились нотификации, но в БД мы записали а нотификацию отправим потом когда сервис оживет)
-Минусы: еще один сервис, еще одна точка отказа, сложнее код
-
-
-## Полный цикл заказа
-```mermaid
-
-sequenceDiagram
-    actor Client
-    participant Frontend
-    participant App as "App Backend"
-    participant Auth as "Auth-Center"
-    participant Bank as "Bank"
-    participant RabbitMQ
-    participant Notif as "Notification Service"
-    participant DB as "PostgreSQL"
-
-    Client->>Frontend: 1. Запрашивает меню
-    Frontend->>App: GET /menu-items
-    App->>DB: SELECT menu_items
-    DB-->>App: Меню
-    App-->>Frontend: Список блюд
-    Frontend-->>Client: Отображает меню
-
-    Client->>Frontend: 2. Создаёт заказ (ONLINE)
-    Frontend->>Auth: POST /auth/login (если нет сессии)
-    Auth-->>Frontend: access_token (cookie)
-    Frontend->>App: POST /orders {payment_form: "online"}
-    App->>Bank: POST /pay {order_id, amount}
-    Bank-->>App: {redirect_url}
-    App->>DB: INSERT order (status=PENDING_PAYMENT)
-    DB-->>App: order_id
-    App-->>Frontend: {order_id, redirect_url}
-    Frontend->>Client: Редирект на банк
-
-    Client->>Bank: 3. Оплачивает заказ
-    Bank->>App: Сообщает что заказ оплачен
-    App->>RabbitMQ: publish PaymentCompleted(order_id)
-    RabbitMQ->>App: deliver event
-    App->>DB: UPDATE order SET status=PAID
-    DB-->>App: OK
-    App->>DB: INSERT cooking_tasks
-    DB-->>App: OK
-    App->>RabbitMQ: publish OrderPaid(order_id)
-    RabbitMQ->>Notif: deliver event
-    Notif->>Client: Уведомление "Заказ оплачен!"
-
-    Note over App,Notif: Заказ готовится...
-
-    App->>DB: UPDATE order SET status=COMPLETED
-    DB-->>App: OK
-    App->>RabbitMQ: publish OrderCompleted(order_id)
-    RabbitMQ->>Notif: deliver event
-    Notif->>Client: Уведомление "Заказ готов!"
-
-```
