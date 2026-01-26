@@ -144,62 +144,56 @@ INFO  [alembic.autogenerate.compare] Detected added column 'demo.json_data'
 
 ## Полный цикл заказа
 ```mermaid
-@startuml
-actor Client as C
-boundary "Frontend (Web/Mobile)" as Frontend
-control "App Backend" as App
-control "Auth-Center" as Auth
-control "Payment Service" as Payment
-control "Mock Bank" as Bank
-queue "RabbitMQ\n(payments exchange)" as RabbitMQ
-worker "Order Processor" as OrderProc
-worker "Notification Service" as Notif
-database "PostgreSQL" as DB
-queue "RabbitMQ\n(cooking exchange)" as CookingRabbit
-worker "Kitchen Service" as Kitchen
 
-C -> Frontend: 1. Запрашивает меню
-Frontend -> App: GET /menu-items
-App -> DB: Запрос данных
-DB --> App: Меню
-App --> Frontend: Список блюд
-Frontend --> C: Отображает меню
+sequenceDiagram
+    actor Client
+    participant Frontend
+    participant App as "App Backend"
+    participant Auth as "Auth-Center"
+    participant Payment as "Payment Service"
+    participant Bank as "Mock Bank"
+    participant RabbitMQ
+    participant OrderProc as "Order Processor"
+    participant Notif as "Notification Service"
+    participant DB as "PostgreSQL"
 
-C -> Frontend: 2. Создает заказ (ONLINE оплата)
-Frontend -> Auth: POST /auth/login (если нет сессии)
-Auth --> Frontend: access_token (в cookie)
-Frontend -> App: POST /orders {items, payment_form="online"}
-App -> Payment: POST /pay {order_id, amount}
-Payment -> Bank: POST /pay {payment_id, order_id, amount}
-Bank --> Payment: {redirect_url}
-Payment --> App: {redirect_url}
-App -> DB: Создает заказ (status=PENDING_PAYMENT)
-DB --> App: order_id
-App --> Frontend: {order_id, redirect_url}
-Frontend -> C: Редирект на redirect_url
+    Client->>Frontend: 1. Запрашивает меню
+    Frontend->>App: GET /menu-items
+    App->>DB: SELECT menu_items
+    DB-->>App: Меню
+    App-->>Frontend: Список блюд
+    Frontend-->>Client: Отображает меню
 
-C -> Bank: 3. Оплачивает заказ (через форму)
-Bank -> RabbitMQ: Публикует PaymentCompleted(order_id)
-RabbitMQ -> OrderProc: Доставляет событие
-OrderProc -> DB: Обновляет статус → PAID
-DB --> OrderProc: Подтверждение
-OrderProc -> DB: Создает CookingTask для каждого item
-DB --> OrderProc: Задачи созданы
-OrderProc -> RabbitMQ: Публикует OrderPaid(order_id)
-RabbitMQ -> Notif: Доставляет событие
-Notif -> C: Отправляет уведомление "Заказ оплачен!"
+    Client->>Frontend: 2. Создаёт заказ (ONLINE)
+    Frontend->>Auth: POST /auth/login (если нет сессии)
+    Auth-->>Frontend: access_token (cookie)
+    Frontend->>App: POST /orders {payment_form: "online"}
+    App->>Payment: POST /pay {order_id, amount}
+    Payment->>Bank: POST /pay {payment_id, ...}
+    Bank-->>Payment: {redirect_url}
+    Payment-->>App: {redirect_url}
+    App->>DB: INSERT order (status=PENDING_PAYMENT)
+    DB-->>App: order_id
+    App-->>Frontend: {order_id, redirect_url}
+    Frontend->>Client: Редирект на банк
 
-Kitchen -> App: 4. Готовит заказ
-App -> DB: Обновляет статус задачи → READY
-DB --> App: Подтверждение
+    Client->>Bank: 3. Оплачивает заказ
+    Bank->>RabbitMQ: publish PaymentCompleted(order_id)
+    RabbitMQ->>OrderProc: deliver event
+    OrderProc->>DB: UPDATE order SET status=PAID
+    DB-->>OrderProc: OK
+    OrderProc->>DB: INSERT cooking_tasks
+    DB-->>OrderProc: OK
+    OrderProc->>RabbitMQ: publish OrderPaid(order_id)
+    RabbitMQ->>Notif: deliver event
+    Notif->>Client: Уведомление "Заказ оплачен!"
 
-Kitchen -> App: 5. Заказ готов
-App -> DB: Обновляет статус заказа → COMPLETED
-DB --> App: Подтверждение
-App -> RabbitMQ: Публикует OrderCompleted(order_id)
-RabbitMQ -> Notif: Доставляет событие
-Notif -> C: Отправляет уведомление "Заказ готов к получению!"
+    Note over OrderProc,Notif: Заказ готовится...
 
-C -> App: 6. Получает заказ
-@enduml
+    OrderProc->>DB: UPDATE order SET status=COMPLETED
+    DB-->>OrderProc: OK
+    OrderProc->>RabbitMQ: publish OrderCompleted(order_id)
+    RabbitMQ->>Notif: deliver event
+    Notif->>Client: Уведомление "Заказ готов!"
+
 ```
