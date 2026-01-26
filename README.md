@@ -150,8 +150,7 @@ sequenceDiagram
     participant Frontend
     participant App as "App Backend"
     participant Auth as "Auth-Center"
-    participant Payment as "Payment Service"
-    participant Bank as "Mock Bank"
+    participant Bank as "Bank"
     participant RabbitMQ
     participant OrderProc as "Order Processor"
     participant Notif as "Notification Service"
@@ -168,17 +167,16 @@ sequenceDiagram
     Frontend->>Auth: POST /auth/login (если нет сессии)
     Auth-->>Frontend: access_token (cookie)
     Frontend->>App: POST /orders {payment_form: "online"}
-    App->>Payment: POST /pay {order_id, amount}
-    Payment->>Bank: POST /pay {payment_id, ...}
-    Bank-->>Payment: {redirect_url}
-    Payment-->>App: {redirect_url}
+    App->>Bank: POST /pay {order_id, amount}
+    Bank-->>App: {redirect_url}
     App->>DB: INSERT order (status=PENDING_PAYMENT)
     DB-->>App: order_id
     App-->>Frontend: {order_id, redirect_url}
     Frontend->>Client: Редирект на банк
 
     Client->>Bank: 3. Оплачивает заказ
-    Bank->>RabbitMQ: publish PaymentCompleted(order_id)
+    Bank->>App: Сообщает что заказ оплачен
+    App->>RabbitMQ: publish PaymentCompleted(order_id)
     RabbitMQ->>OrderProc: deliver event
     OrderProc->>DB: UPDATE order SET status=PAID
     DB-->>OrderProc: OK
