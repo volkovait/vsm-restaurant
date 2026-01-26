@@ -152,7 +152,6 @@ sequenceDiagram
     participant Auth as "Auth-Center"
     participant Bank as "Bank"
     participant RabbitMQ
-    participant OrderProc as "Order Processor"
     participant Notif as "Notification Service"
     participant DB as "PostgreSQL"
 
@@ -177,20 +176,20 @@ sequenceDiagram
     Client->>Bank: 3. Оплачивает заказ
     Bank->>App: Сообщает что заказ оплачен
     App->>RabbitMQ: publish PaymentCompleted(order_id)
-    RabbitMQ->>OrderProc: deliver event
-    OrderProc->>DB: UPDATE order SET status=PAID
-    DB-->>OrderProc: OK
-    OrderProc->>DB: INSERT cooking_tasks
-    DB-->>OrderProc: OK
-    OrderProc->>RabbitMQ: publish OrderPaid(order_id)
+    RabbitMQ->>App: deliver event
+    App->>DB: UPDATE order SET status=PAID
+    DB-->>App: OK
+    App->>DB: INSERT cooking_tasks
+    DB-->>App: OK
+    App->>RabbitMQ: publish OrderPaid(order_id)
     RabbitMQ->>Notif: deliver event
     Notif->>Client: Уведомление "Заказ оплачен!"
 
-    Note over OrderProc,Notif: Заказ готовится...
+    Note over App,Notif: Заказ готовится...
 
-    OrderProc->>DB: UPDATE order SET status=COMPLETED
-    DB-->>OrderProc: OK
-    OrderProc->>RabbitMQ: publish OrderCompleted(order_id)
+    App->>DB: UPDATE order SET status=COMPLETED
+    DB-->>App: OK
+    App->>RabbitMQ: publish OrderCompleted(order_id)
     RabbitMQ->>Notif: deliver event
     Notif->>Client: Уведомление "Заказ готов!"
 
