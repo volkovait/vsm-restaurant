@@ -143,7 +143,7 @@ INFO  [alembic.autogenerate.compare] Detected added column 'demo.json_data'
 ![headers list](image.png)
 
 ## Полный цикл заказа
-```Mermaid
+```mermaid
 @startuml
 actor Client as C
 boundary "Frontend (Web/Mobile)" as Frontend
