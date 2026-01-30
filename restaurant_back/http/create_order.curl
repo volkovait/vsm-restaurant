@@ -1,0 +1,16 @@
+curl -X 'POST' \
+  'http://127.0.0.1/orders/' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "seat_id": "1A",
+  "payment_form": "online",
+  "status": "pending_payment",
+  "total": 300,
+  "items": [
+    {
+      "menu_item_id": 0,
+      "quantity": 1
+    }
+  ]
+}'

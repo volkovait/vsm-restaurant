@@ -1,16 +1,29 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Query, HTTPException
 from pydantic import BaseModel
 import asyncio
 import uuid
 import requests
+from typing import Optional, Annotated
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 app = FastAPI()
+
+# Нужно для /bank/simulate-payment иначе там блочится запрос
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  
+    allow_credentials=True,
+    allow_methods=["*"],  
+    allow_headers=["*"], 
+)
+
 
 
 class BankPaymentRequest(BaseModel):
     order_id: int
     amount: float
-    description: str
+    description: Optional[str]
 
 @app.post("/bank/pay")
 async def create_payment(body: BankPaymentRequest):
@@ -19,13 +32,17 @@ async def create_payment(body: BankPaymentRequest):
     
     return {
         "redirect_url": payment_url,
-        "payment_id": body.payment_id
+        "payment_id": payment_id
     }
 
 @app.get("/bank/simulate-payment")
-async def simulate_payment(payment_id: str, order_id: int):
+async def simulate_payment(
+    payment_id: 
+        Annotated[str | None, Query(description="transaction id")],
+    order_id: 
+        Annotated[int | None, Query(description="order id")]) -> HTMLResponse:
     """Имитация страницы оплаты"""
-    return f"""
+    content = f"""
     <html>
     <body>
         <h2>Оплата заказа #{order_id}</h2>
@@ -38,18 +55,23 @@ async def simulate_payment(payment_id: str, order_id: int):
     </body>
     </html>
     """
+    return  HTMLResponse(content=content, status_code=200)
 
-@app.post("/confirm-payment")
+@app.post("/bank/confirm-payment")
 async def confirm_payment(request: Request):
     form = await request.form()
     payment_id = form["payment_id"]
     order_id = int(form["order_id"])
-    requests.post("http://app:8000/payment/confirm",
-                  data={
+    response = requests.post("http://app:8000/payment/confirm",
+                  json={
                       "payment_id": payment_id,
                       "order_id": order_id,
                       "secret": "secret" # подтверждаем что мы банк а не Eve или Mallory
                       })
+    if response.status_code != 200:
+        print(response.status_code)
+        print(response.text)
+        raise HTTPException(status_code=500, detail="No connect to main app")
     
     
     return {"status": "success", "message": "Payment confirmed"}

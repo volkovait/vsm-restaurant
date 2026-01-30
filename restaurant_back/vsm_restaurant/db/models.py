@@ -65,6 +65,10 @@ class Order(SQLModel, table=True):
     total: float = Field(ge=0)
     transaction_id: Optional[str] = Field(max_length=100, default=None)
 
+    items: List[dict] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB) 
+    )
     # Связь с задачами
     tasks: List["CookingTask"] = Relationship(back_populates="order")
 

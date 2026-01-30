@@ -36,10 +36,15 @@ services:
     volumes:
       - postgres_data:/data
       - nginx_logs:/nginx_logs
+
   app:
     build: ./restaurant_back
     ports:
       - "8002:8000"
+    depends_on:
+      - rabbitmq
+      - bank # банку нужен app а app-у bank. Циклическая зависимость получается...
+      - postgres # хесчеки зачастую проходят до поднятия БД
       
   auth-center:
     build: ./auth-center/
@@ -50,20 +55,19 @@ services:
       - valkey
       - auth_postgres
   
-  mock-bank:
-    build: 
-    ports:
-      - "8003:8003"
-    environment:
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672/
-    depends_on:
-      - rabbitmq
-  
   rabbitmq:
     image: rabbitmq:3-management
     ports:
       - "5672:5672"
-      - "15672:15672"  # UI
+      - "15672:15672" # UI
+  
+  bank:
+    build: ./bank
+    ports:
+      - "8003:8000"
+    depends_on:
+      - rabbitmq
+  
 
   nginx:
     image: nginx:alpine

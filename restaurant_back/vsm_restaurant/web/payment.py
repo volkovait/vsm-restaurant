@@ -4,9 +4,10 @@ import aio_pika
 from vsm_restaurant.events import PaymentCompleted
 import asyncio
 import json
-from vsm_restaurant.dependencies import get_session
 from vsm_restaurant.db import Order, CookingTask
 from vsm_restaurant.db.models import OrderStatus
+from aiormq.exceptions import AMQPConnectionError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(
     prefix="/payment",
@@ -22,7 +23,7 @@ class BankPaymentConfirmRequest(BaseModel):
     secret: str
 
 
-@router.get("/confirm")
+@router.post("/confirm")
 async def read_items(body: BankPaymentConfirmRequest):
     # ну типа проверям для безопасности
     assert body.secret == "secret"
@@ -47,10 +48,25 @@ async def read_items(body: BankPaymentConfirmRequest):
         )
 
 
+async def get_safe_mq_connection():
+    "кажется есть кейс когда мы стучимся в MQ до его старта. Надо фиксить хелсчеки но пока так"
+    attemts = 0
+    error = None
+    while attemts < 4:
+        attemts += 1
+        try:
+            return await aio_pika.connect_robust(RABBITMQ_URL)
+        except AMQPConnectionError as e:
+            error = e # если несколько попыток не поможет будет выбрашенно
+            print("Connection to MQ error. Next try in 10s")
+            await asyncio.sleep(10)
+    raise error
 
-async def start_consuming():
+
+
+async def start_consuming(engine):
     """Запуск потребителя событий оплаты"""
-    connection = await aio_pika.connect_robust(RABBITMQ_URL)
+    connection = await get_safe_mq_connection()
     channel = await connection.channel()
     await channel.set_qos(prefetch_count=1)
     
@@ -65,7 +81,7 @@ async def start_consuming():
                 event = PaymentCompleted(**event_data)
                 
                 # Обновляем статус заказа
-                async with get_session() as session:
+                async with AsyncSession(engine) as session:
                     order = await session.get(Order, event.order_id)
                     if order and order.status == OrderStatus.PENDING_PAYMENT:
                         order.status = OrderStatus.PAID
@@ -95,14 +111,14 @@ async def start_consuming():
                 # else:
                 #     message.reject(requeue=True)
                 message.reject(requeue=True)
-                print(f"Ошибка обработки события оплаты: {e}")
+                raise e
 
     await queue.consume(process_payment_event, no_ack=False)
     return connection
 
 
 async def start_consuming_notify():
-    connection = await aio_pika.connect_robust(RABBITMQ_URL)
+    connection = await get_safe_mq_connection()
     channel = await connection.channel()
     await channel.set_qos(prefetch_count=1)
     
@@ -121,13 +137,16 @@ async def start_consuming_notify():
             message.ack()
         except Exception as e:
             message.reject(requeue=True)
-            print(f"Ошибка обработки оповещения о событии оплаты: {e}")
+            raise e
 
     await queue.consume(process_payment_event, no_ack=False)
     return connection
 
-@router.on_event("startup")
-async def startup_event():
+# @router.on_event("startup")
+# async def startup_event():
+async def preload_data(app):
     # Запуск потребителя в фоне
-    asyncio.create_task(start_consuming())
+    print("Starting background tasks...")
+    asyncio.create_task(start_consuming(app.state.engine))
     asyncio.create_task(start_consuming_notify())
+    print("Background tasks applyied...")

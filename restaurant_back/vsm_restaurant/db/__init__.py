@@ -1,7 +1,6 @@
 import alembic.command
 import alembic.config
-from sqlalchemy import Engine
-from sqlmodel import create_engine
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 
 from ..settings import Settings
 
@@ -9,11 +8,22 @@ from ..settings import Settings
 from .models import Ingredient, MenuItem, Order, CookingTask
 
 
-def run_migrations(settings: Settings):
+async def run_migrations(engine):
     alembic_cfg = alembic.config.Config("alembic.ini")
-    alembic_cfg.set_main_option("sqlalchemy.url", settings.db_url)
-    alembic.command.upgrade(alembic_cfg, "head")
+    alembic_cfg.set_main_option("sqlalchemy.url", str(engine.url))
+    async with AsyncSession(engine) as conn:
+        alembic_cfg.attributes['connection'] = conn
+        await conn.run_sync(run_migration_sync, alembic_cfg)
 
-def create_db_engine(settings: Settings) -> Engine:
-    return create_engine(settings.db_url)
+def run_migration_sync(conn, alembic_cfg):
+    # alembic.command.upgrade(alembic_cfg, "head")
+    pass
+
+def create_db_engine(settings: Settings):
+    return create_async_engine(
+        settings.db_url,
+        echo=True,
+        pool_pre_ping=True,
+        pool_size=20
+    )
 

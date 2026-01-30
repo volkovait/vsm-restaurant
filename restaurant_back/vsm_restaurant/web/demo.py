@@ -11,7 +11,7 @@ from typing import List, Dict
 from vsm_restaurant.db.models import PaymentForm, OrderStatus, TaskStatus
 from vsm_restaurant.db import Ingredient, MenuItem, Order, CookingTask
 from vsm_restaurant.dependencies import SessionDep
-from payment import router as payment_router
+from vsm_restaurant.web.payment import router as payment_router
 import requests 
 import json
 
@@ -125,19 +125,21 @@ def create_order(session: SessionDep, order_create: OrderCreate = None):
         payment_form=order_create.payment_form,
         status=order_create.status,
         total=order_create.total,
-        transaction_id=order_create.transaction_id
+        transaction_id=None,
+        items = {item.menu_item_id: item.quantity for item in order_create.items}
     )
     session.add(order)
     session.commit()
     session.refresh(order)
 
     if order.payment_form == PaymentForm.ONLINE:
-        bank_response = json.decode(requests.post(
+        bank_response = json.loads(requests.post(
             "http://bank:8000/bank/pay",
-            data={
+            json={
                 "order_id": order.id,
-                "amount": order.total
-            }))
+                "amount": order.total,
+                "description": "Ресторан на высоких скоростях"
+            }).text)
         order.transaction_id = bank_response["payment_id"]
         session.commit()
         session.refresh(order)
@@ -154,6 +156,7 @@ def create_order(session: SessionDep, order_create: OrderCreate = None):
     # session.commit()
     # session.refresh(order)
     return order
+
 
 
 @router.get("/orders/")

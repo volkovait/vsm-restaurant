@@ -5,10 +5,13 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "aio-pika>=9.5.8",
     "alembic>=1.16.5",
+    "asyncpg>=0.31.0",
     "fastapi[standard]>=0.116.1",
     "psycopg[binary]>=3.2.10",
     "pydantic-settings>=2.10.1",
     "python-dotenv>=1.1.1",
+    "requests>=2.32.5",
     "sqlmodel>=0.0.24",
 ]

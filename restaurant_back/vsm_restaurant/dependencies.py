@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from vsm_restaurant.db import run_migrations, create_db_engine
 from vsm_restaurant.settings import Settings
+from vsm_restaurant.web.payment import preload_data
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +35,17 @@ SessionDep = Annotated[Session, Depends(get_session)]
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.settings = settings
-
-    run_migrations(settings)
-
+    
+    print("Creating DB engine")
     engine = create_db_engine(settings)
+    print("Run migrations")
+    await run_migrations(engine)
+
     app.state.engine = engine
+    await preload_data(app)
 
     yield # Wait until the app shuts down
 
-    # Here we can do some post-shutdown tasks, but there is nothing to do for now.
+    await app.state.engine.dispose()
+    print("Context manager: Application was stoped")
+
