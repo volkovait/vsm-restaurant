@@ -46,6 +46,6 @@ async def lifespan(app: FastAPI):
 
     yield # Wait until the app shuts down
 
-    await app.state.engine.dispose()
+    app.state.engine.dispose()
     print("Context manager: Application was stoped")
 
